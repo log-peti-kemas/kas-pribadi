@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" id="metaThemeColor" />
+  <meta name="description" content="Aplikasi pencatatan keuangan pribadi offline dengan saldo rollover otomatis, grafik bulanan, dan export CSV/Excel/PDF." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="KasPribadi" />
+  <title>KasPribadi — Catatan Keuangan</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <header class="app-header" id="appHeader">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
+              <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">KasPribadi</div>
+            <div class="brand-sub">Lokal • Offline • Rupiah</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" id="btnInstallHeader" title="Pasang ke HP" aria-label="Pasang ke HP" style="display:none;">
+            <svg class="icon icon-sm" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+          </button>
+          <button class="icon-btn" id="btnThemeQuick" title="Ganti Tema" aria-label="Ganti Tema">
+            <svg class="icon icon-sm" id="themeQuickIcon" viewBox="0 0 24 24">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="month-bar" id="monthBar">
+        <button class="month-nav-btn" id="btnPrevMonth" aria-label="Bulan sebelumnya">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button class="month-label-btn" id="btnOpenMonthPicker" aria-label="Pilih bulan">
+          <span id="currentMonthLabel">Desember 2026</span>
+          <span class="month-dot" id="currentMonthBadge">Bulan ini</span>
+        </button>
+        <button class="month-nav-btn" id="btnNextMonth" aria-label="Bulan berikutnya">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- TAB 1: BERANDA -->
+      <section class="view-panel active" id="view-beranda" aria-label="Beranda">
+        <div id="setupBannerSlot"></div>
+
+        <div class="hero-card">
+          <div class="hero-top">
+            <span class="hero-label" id="heroLabel">Saldo Akhir Desember 2026</span>
+            <button class="hero-eye-btn" id="btnTogglePrivacy" aria-label="Sembunyikan saldo">
+              <svg class="icon icon-sm" id="eyeIcon" viewBox="0 0 24 24">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <span id="eyeLabel">Tampil</span>
+            </button>
+          </div>
+          <div class="hero-balance num" id="heroClosingBalance">Rp 0</div>
+          <div class="hero-subline">
+            <span class="hero-pill surplus num" id="heroNetPill">Arus kas: Rp 0</span>
+            <span class="hero-pill num" id="heroAdjustPill" style="display:none;">Penyesuaian: Rp 0</span>
+          </div>
+          <div class="hero-actions">
+            <div>
+              <div class="hero-open-label">Saldo awal bulan (otomatis terbawa)</div>
+              <div class="hero-open-val num" id="heroOpeningBalance">Rp 0</div>
+            </div>
+            <button class="btn-adjust-hero" id="btnOpenAdjustHero">
+              <svg class="icon icon-sm" viewBox="0 0 24 24">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+              </svg>
+              Sesuaikan
+            </button>
+          </div>
+        </div>
+
+        <div class="flow-grid">
+          <div class="flow-card">
+            <div class="flow-head">
+              <span class="flow-icon in">
+                <svg class="icon icon-sm" viewBox="0 0 24 24">
+                  <line x1="12" y1="19" x2="12" y2="5"/>
+                  <polyline points="5 12 12 5 19 12"/>
+                </svg>
+              </span>
+              Pemasukan
+            </div>
+            <div class="flow-amount in num" id="homeIncome">Rp 0</div>
+            <div class="flow-hint" id="homeIncomeHint">Reset tiap tanggal 1</div>
+          </div>
+
+          <div class="flow-card">
+            <div class="flow-head">
+              <span class="flow-icon out">
+                <svg class="icon icon-sm" viewBox="0 0 24 24">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <polyline points="19 12 12 19 5 12"/>
+                </svg>
+              </span>
+              Pengeluaran
+            </div>
+            <div class="flow-amount out num" id="homeExpense">Rp 0</div>
+            <div class="flow-hint" id="homeExpenseHint">Reset tiap tanggal 1</div>
+          </div>
+        </div>
+
+        <div class="card budget-card hidden" id="homeBudgetCard">
+          <div class="budget-top">
+            <span style="font-weight:700;">Batas Anggaran Bulanan</span>
+            <span class="num" id="homeBudgetText" style="color:var(--text-secondary);font-weight:700;">0%</span>
+          </div>
+          <div class="budget-track">
+            <div class="budget-fill" id="homeBudgetFill" style="width:0%;"></div>
+          </div>
+          <div class="budget-top" style="font-size:11.5px;color:var(--text-muted);">
+            <span class="num" id="homeBudgetUsed">Terpakai Rp 0</span>
+            <span class="num" id="homeBudgetRemain">Sisa Rp 0</span>
+          </div>
+        </div>
+
+        <div class="quick-row">
+          <button class="quick-btn" id="btnQuickIncome">
+            <span class="q-ico" style="background:var(--income-soft);color:var(--income);">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </span>
+            Pemasukan
+          </button>
+          <button class="quick-btn" id="btnQuickExpense">
+            <span class="q-ico" style="background:var(--expense-soft);color:var(--expense);">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </span>
+            Pengeluaran
+          </button>
+          <button class="quick-btn" id="btnQuickReport">
+            <span class="q-ico" style="background:var(--primary-soft);color:var(--primary-text);">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+            </span>
+            Export PDF
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Transaksi Terbaru</div>
+              <div class="card-subtitle" id="homeTxCount">0 catatan bulan ini</div>
+            </div>
+            <button class="text-link" id="btnSeeAllTx">
+              Lihat semua
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <div id="homeRecentList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: RIWAYAT -->
+      <section class="view-panel" id="view-riwayat" aria-label="Riwayat transaksi">
+        <div class="search-box">
+          <svg class="icon icon-sm search-ico" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="search" class="search-input" id="historySearch" placeholder="Cari catatan atau kategori..." />
+        </div>
+
+        <div class="chip-row" id="historyTypeChips">
+          <button class="chip active" data-type="all">Semua</button>
+          <button class="chip" data-type="expense">Pengeluaran</button>
+          <button class="chip" data-type="income">Pemasukan</button>
+          <button class="chip" data-type="adjustment">Penyesuaian</button>
+        </div>
+
+        <div class="chip-row" id="historyCatChips"></div>
+
+        <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:var(--text-secondary);font-weight:600;" id="historyResultInfo">0 transaksi ditampilkan</span>
+          <span class="num" style="font-size:13px;font-weight:800;" id="historyResultNet">Rp 0</span>
+        </div>
+
+        <div id="historyGroupedList"></div>
+      </section>
+
+      <!-- TAB 3: LAPORAN -->
+      <section class="view-panel" id="view-laporan" aria-label="Laporan dan grafik">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Ringkasan Bulanan</div>
+              <div class="card-subtitle" id="reportPeriodLabel">Desember 2026</div>
+            </div>
+            <span class="hero-pill num" id="reportStatusBadge" style="background:var(--primary-soft);color:var(--primary-text);">Surplus</span>
+          </div>
+          <div class="summary-table" id="reportWaterfall"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:10px;">
+            <div>
+              <div class="card-title">Export Laporan Bulan Ini</div>
+              <div class="card-subtitle">Berjalan 100% offline langsung di perangkat</div>
+            </div>
+          </div>
+          <div class="export-grid">
+            <button class="export-btn" id="btnExportCSV">
+              <span class="export-badge csv">CSV</span>
+              <span class="export-label">File CSV</span>
+              <span class="export-desc">Universal</span>
+            </button>
+            <button class="export-btn" id="btnExportXLSX">
+              <span class="export-badge xlsx">XLSX</span>
+              <span class="export-label">Excel</span>
+              <span class="export-desc">2 Sheet Rapi</span>
+            </button>
+            <button class="export-btn" id="btnExportPDF">
+              <span class="export-badge pdf">PDF</span>
+              <span class="export-label">Dokumen PDF</span>
+              <span class="export-desc">Siap Cetak</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Tren 6 Bulan Terakhir</div>
+              <div class="card-subtitle">Perbandingan pemasukan &amp; pengeluaran</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="trendChartCanvas"></canvas>
+          </div>
+          <div class="chart-legend">
+            <span><i class="legend-dot" style="background:var(--income);"></i>Pemasukan</span>
+            <span><i class="legend-dot" style="background:var(--expense);"></i>Pengeluaran</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Per Kategori</div>
+              <div class="card-subtitle" id="donutSubtitle">Proporsi pengeluaran bulan ini</div>
+            </div>
+            <div class="seg-toggle">
+              <button class="seg-btn active" data-breakdown="expense">Keluar</button>
+              <button class="seg-btn" data-breakdown="income">Masuk</button>
+            </div>
+          </div>
+          <div class="donut-layout">
+            <div class="chart-wrap" style="max-width:220px;">
+              <canvas id="donutChartCanvas"></canvas>
+            </div>
+            <div class="breakdown-list" id="categoryBreakdownList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SETELAN -->
+      <section class="view-panel" id="view-setelan" aria-label="Pengaturan">
+        <div class="card">
+          <div class="card-head" style="margin-bottom:6px;">
+            <div class="card-title">Saldo &amp; Anggaran</div>
+          </div>
+          <div class="setting-list">
+            <button class="setting-row" id="setInitialBalanceBtn">
+              <span class="setting-ico">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name">Saldo Awal</span>
+                <span class="setting-desc" id="setInitialBalanceDesc">Mulai Desember 2026</span>
+              </span>
+              <span class="setting-val num" id="setInitialBalanceVal">Rp 0</span>
+            </button>
+
+            <button class="setting-row" id="setAdjustBalanceBtn">
+              <span class="setting-ico" style="color:var(--adjust);">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name">Sesuaikan Saldo Sekarang</span>
+                <span class="setting-desc">Cocokkan dengan uang asli di dompet/rekening</span>
+              </span>
+            </button>
+
+            <button class="setting-row" id="setBudgetBtn">
+              <span class="setting-ico" style="color:var(--warn);">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name">Batas Anggaran Bulanan</span>
+                <span class="setting-desc">Opsional • Reset otomatis tiap bulan</span>
+              </span>
+              <span class="setting-val num" id="setBudgetVal">Tidak diatur</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:6px;">
+            <div class="card-title">Tampilan &amp; Kategori</div>
+          </div>
+          <div class="setting-list">
+            <button class="setting-row" id="setCategoriesBtn">
+              <span class="setting-ico">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name">Kelola Kategori</span>
+                <span class="setting-desc" id="setCatCountDesc">Tambah atau hapus kategori kustom</span>
+              </span>
+            </button>
+
+            <button class="setting-row" id="setThemeBtn">
+              <span class="setting-ico">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name">Tema Aplikasi</span>
+                <span class="setting-desc">Ikuti sistem, terang, atau gelap</span>
+              </span>
+              <span class="setting-val" id="setThemeVal">Otomatis</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head" style="margin-bottom:6px;">
+            <div class="card-title">Data &amp; Cadangan (Offline)</div>
+          </div>
+          <div class="setting-list">
+            <button class="setting-row" id="setBackupBtn">
+              <span class="setting-ico">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name">Cadangkan Data (.json)</span>
+                <span class="setting-desc" id="setStorageInfo">Simpan semua transaksi &amp; kategori</span>
+              </span>
+            </button>
+
+            <button class="setting-row" id="setRestoreBtn">
+              <span class="setting-ico">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name">Pulihkan Data (.json)</span>
+                <span class="setting-desc">Import backup dari perangkat lain</span>
+              </span>
+            </button>
+            <input type="file" id="restoreFileInput" accept="application/json,.json" class="hidden" />
+
+            <button class="setting-row" id="setInstallGuideBtn">
+              <span class="setting-ico">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name">Pasang ke Layar Utama HP</span>
+                <span class="setting-desc">Panduan install Android &amp; iPhone</span>
+              </span>
+            </button>
+
+            <button class="setting-row" id="setResetBtn">
+              <span class="setting-ico danger">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+              </span>
+              <span class="setting-text">
+                <span class="setting-name" style="color:var(--expense);">Hapus Semua Data</span>
+                <span class="setting-desc">Reset aplikasi ke kondisi awal</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="info-note" style="text-align:center;">
+          <strong>KasPribadi v1.0</strong> • Semua catatan disimpan 100% lokal di perangkat Anda (<code>IndexedDB</code>), tanpa server, tanpa akun, dan tanpa internet. Rutin unduh file backup <code>.json</code> agar aman saat ganti HP.
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navigasi utama">
+      <button class="nav-item active" data-tab="beranda">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Beranda</span>
+      </button>
+      <button class="nav-item" data-tab="riwayat">
+        <svg class="icon" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>Riwayat</span>
+      </button>
+      <div class="nav-fab-slot">
+        <button class="fab-add" id="btnFabAdd" aria-label="Tambah transaksi">
+          <svg class="icon icon-lg" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+      <button class="nav-item" data-tab="laporan">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+        <span>Laporan</span>
+      </button>
+      <button class="nav-item" data-tab="setelan">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Setelan</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: Add / Edit Transaction -->
+  <div class="modal-backdrop" id="modalTx" role="dialog" aria-modal="true" aria-labelledby="modalTxTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="modalTxTitle">Catat Transaksi</h2>
+        <button class="sheet-close" data-close-modal="modalTx" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form class="form-stack" id="formTx">
+        <div class="type-switch" id="txTypeSwitch">
+          <button type="button" class="type-opt active expense" data-txtype="expense">Pengeluaran</button>
+          <button type="button" class="type-opt income" data-txtype="income">Pemasukan</button>
+        </div>
+
+        <div id="txAdjustNotice" class="info-note hidden">
+          Catatan <strong>Penyesuaian Saldo</strong> digunakan untuk mencocokkan saldo aplikasi dengan uang asli Anda. Anda bisa mengubah catatan atau menghapusnya di bawah.
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="txAmount">Nominal</label>
+          <div class="amount-wrap">
+            <span class="amount-prefix">Rp</span>
+            <input type="text" inputmode="numeric" class="amount-input" id="txAmount" placeholder="0" autocomplete="off" required />
+          </div>
+          <div class="preset-row" id="txPresets">
+            <button type="button" class="preset-chip" data-preset="10000">10rb</button>
+            <button type="button" class="preset-chip" data-preset="25000">25rb</button>
+            <button type="button" class="preset-chip" data-preset="50000">50rb</button>
+            <button type="button" class="preset-chip" data-preset="100000">100rb</button>
+            <button type="button" class="preset-chip" data-preset="500000">500rb</button>
+            <button type="button" class="preset-chip" data-preset="1000000">1jt</button>
+          </div>
+        </div>
+
+        <div class="field" id="txCatField">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="field-label">Kategori</label>
+            <button type="button" class="text-link" id="btnAddCatFromTx" style="font-size:11.5px;">+ Kategori baru</button>
+          </div>
+          <div class="cat-grid" id="txCatGrid"></div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="txDate">Tanggal</label>
+          <input type="date" class="input" id="txDate" required />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="txNote">Catatan (opsional)</label>
+          <input type="text" class="input" id="txNote" placeholder="Contoh: Makan siang, Gaji bulanan..." maxlength="100" />
+        </div>
+
+        <div class="btn-row" style="margin-top:4px;">
+          <button type="button" class="btn btn-danger hidden" id="btnDeleteTx" style="flex:0.42;">Hapus</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveTx">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Sesuaikan Saldo -->
+  <div class="modal-backdrop" id="modalAdjust" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">Sesuaikan Saldo</h2>
+        <button class="sheet-close" data-close-modal="modalAdjust" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form class="form-stack" id="formAdjust">
+        <div class="info-note">
+          Masukkan jumlah uang <strong>nyata</strong> yang Anda pegang sekarang. Aplikasi otomatis mencatat selisihnya tanpa mengubah grafik pemasukan/pengeluaran bulan ini.
+        </div>
+        <div class="field">
+          <label class="field-label" for="adjustActualInput">Saldo Asli Saat Ini</label>
+          <div class="amount-wrap">
+            <span class="amount-prefix">Rp</span>
+            <input type="text" inputmode="numeric" class="amount-input" id="adjustActualInput" placeholder="0" autocomplete="off" required />
+          </div>
+        </div>
+        <div class="preview-box">
+          <div class="preview-line">
+            <span style="color:var(--text-secondary);">Saldo di aplikasi</span>
+            <strong class="num" id="adjCurrentVal">Rp 0</strong>
+          </div>
+          <div class="preview-line">
+            <span style="color:var(--text-secondary);">Selisih penyesuaian</span>
+            <strong class="num" id="adjDiffVal">Rp 0</strong>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="adjustNote">Catatan (opsional)</label>
+          <input type="text" class="input" id="adjustNote" placeholder="Contoh: Koreksi selisih dompet" maxlength="80" />
+        </div>
+        <button type="submit" class="btn btn-primary">Simpan Penyesuaian</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Saldo Awal -->
+  <div class="modal-backdrop" id="modalInitial" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">Atur Saldo Awal</h2>
+        <button class="sheet-close" data-close-modal="modalInitial" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form class="form-stack" id="formInitial">
+        <div class="info-note">
+          Saldo awal ini hanya diatur <strong>sekali</strong> di bulan mulai pencatatan. Setelah itu, sisa saldo akhir tiap bulan akan <strong>otomatis terbawa</strong> menjadi saldo awal bulan berikutnya.
+        </div>
+        <div class="field">
+          <label class="field-label" for="initAmountInput">Nominal Saldo Awal</label>
+          <div class="amount-wrap">
+            <span class="amount-prefix">Rp</span>
+            <input type="text" inputmode="numeric" class="amount-input" id="initAmountInput" placeholder="2.000.000" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="initMonthInput">Mulai Berlaku Bulan</label>
+          <input type="month" class="input" id="initMonthInput" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Simpan Saldo Awal</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Batas Anggaran Bulanan -->
+  <div class="modal-backdrop" id="modalBudget" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">Batas Anggaran Bulanan</h2>
+        <button class="sheet-close" data-close-modal="modalBudget" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form class="form-stack" id="formBudget">
+        <div class="info-note">
+          Opsional. Isi batas maksimal pengeluaran per bulan (reset ke Rp 0 tiap tanggal 1). Kosongkan atau isi <code>0</code> untuk menonaktifkan.
+        </div>
+        <div class="field">
+          <label class="field-label" for="budgetAmountInput">Batas Pengeluaran per Bulan</label>
+          <div class="amount-wrap">
+            <span class="amount-prefix">Rp</span>
+            <input type="text" inputmode="numeric" class="amount-input" id="budgetAmountInput" placeholder="0" autocomplete="off" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Simpan Anggaran</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Month Picker -->
+  <div class="modal-backdrop" id="modalMonthPicker" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">Pilih Bulan Riwayat</h2>
+        <button class="sheet-close" data-close-modal="modalMonthPicker" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="month-picker-year">
+        <button class="icon-btn" id="mpPrevYear" aria-label="Tahun sebelumnya">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <strong style="font-size:17px;" id="mpYearLabel">2026</strong>
+        <button class="icon-btn" id="mpNextYear" aria-label="Tahun berikutnya">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <div class="month-picker-grid" id="mpGrid"></div>
+      <button class="btn btn-secondary" id="mpGoToday" style="width:100%;margin-top:12px;">Kembali ke Bulan Ini</button>
+    </div>
+  </div>
+
+  <!-- MODAL: Kelola Kategori -->
+  <div class="modal-backdrop" id="modalCategories" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">Kelola Kategori</h2>
+        <button class="sheet-close" data-close-modal="modalCategories" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="type-switch" id="catMgrSwitch" style="margin-bottom:12px;">
+        <button type="button" class="type-opt active expense" data-cmtype="expense">Pengeluaran</button>
+        <button type="button" class="type-opt income" data-cmtype="income">Pemasukan</button>
+      </div>
+      <div class="cat-mgr-list" id="catMgrList"></div>
+      <form class="form-stack" id="formNewCat" style="padding-top:10px;border-top:1px solid var(--border);">
+        <div class="field">
+          <label class="field-label" for="newCatName">Tambah Kategori Baru</label>
+          <input type="text" class="input" id="newCatName" placeholder="Contoh: Kopi, Cicilan, Arisan..." maxlength="30" required />
+        </div>
+        <div class="field">
+          <label class="field-label">Pilih Warna</label>
+          <div class="color-swatches" id="newCatColors"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Simpan Kategori</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirm Dialog -->
+  <div class="modal-backdrop" id="modalConfirm" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="confirmTitle">Konfirmasi</h2>
+        <button class="sheet-close" data-close-modal="modalConfirm" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p id="confirmMessage" style="margin:0 0 16px;color:var(--text-secondary);font-size:13.5px;line-height:1.5;"></p>
+      <div class="btn-row" id="confirmButtons"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Install Guide -->
+  <div class="modal-backdrop" id="modalInstall" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">Pasang ke Layar Utama HP</h2>
+        <button class="sheet-close" data-close-modal="modalInstall" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="form-stack">
+        <div class="guide-step">
+          <span class="guide-num">A</span>
+          <div>
+            <strong>Android (Chrome / Edge)</strong><br />
+            Buka aplikasi di browser, ketuk menu titik tiga (<code>⋮</code>) di pojok kanan atas, lalu pilih <strong>"Tambahkan ke layar utama"</strong> atau <strong>"Install app"</strong>.
+          </div>
+        </div>
+        <div class="guide-step">
+          <span class="guide-num">i</span>
+          <div>
+            <strong>iPhone / iPad (Safari)</strong><br />
+            Buka di Safari, ketuk tombol <strong>Bagikan (Share)</strong>, gulir ke bawah, lalu pilih <strong>"Add to Home Screen"</strong>.
+          </div>
+        </div>
+        <div class="info-note">
+          Setelah terpasang, <strong>KasPribadi</strong> tampil layar penuh seperti aplikasi mobile biasa dan tetap berjalan lancar <strong>tanpa internet</strong>.
+        </div>
+        <button class="btn btn-primary hidden" id="btnTriggerNativeInstall">Install Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/utils.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/charts.js"></script>
+  <script src="./js/exporters.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
